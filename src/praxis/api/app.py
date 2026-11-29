@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse
 from .. import __version__
 from ..config import config_from_env
 from ..pipeline import build_pipeline
-from ..intake import analyze_case
+from ..llm.ollama_intake import analyze_with_local_model
 from ..retrieve.query import parse_reference
 from ..sources import act_reference, verify_url
 from ..tasks import (
@@ -101,7 +101,7 @@ v1 = APIRouter(prefix="/v1", tags=["v1"])
 def ask(req: AskRequest) -> AnswerOut:
     """Вопрос → ответ со ссылками на нормы, span-подсветкой, проверкой цитат,
     трейсом рассуждения и релевантной судебной практикой."""
-    card = analyze_case(req.question)
+    card, local_model = analyze_with_local_model(req.question)
     answer = get_pipeline().answer(req.question)
     exact = parse_reference(req.question) is not None
     verdict_by_id = {
@@ -147,16 +147,18 @@ def ask(req: AskRequest) -> AnswerOut:
         practice_status="verified_sources" if cases else "no_verified_sources",
         claim_applicable=claim_applicable(answer) if card is None else False,
         case_card=card,
+        local_model=local_model,
         retrieval_status=("exact_found" if answer.citations else "not_found") if exact else "candidates",
     )
 
 
 @v1.post("/analyze", response_model=AnalyzeOut, summary="Первичная карточка коммерческого дела")
 def analyze(req: AnalyzeRequest) -> AnalyzeOut:
-    card = analyze_case(req.text)
+    card, local_model = analyze_with_local_model(req.text)
     return AnalyzeOut(
         status="requires_information" if card else "unsupported_profile",
         case_card=card,
+        local_model=local_model,
         note="Сведения из поручения не подтверждают факты. Документы ещё не проверены.",
     )
 

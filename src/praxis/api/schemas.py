@@ -5,6 +5,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from ..intake import CaseCard
+from ..llm.ollama_intake import LocalModelState
 
 
 class AskRequest(BaseModel):
@@ -59,6 +60,7 @@ class AnswerOut(BaseModel):
     claim_applicable: bool = False  # можно ли собрать досудебную претензию (/v1/claim)
     case_card: CaseCard | None = None
     retrieval_status: str = "candidates"
+    local_model: LocalModelState = Field(default_factory=LocalModelState)
 
 
 class ClaimRequest(BaseModel):
@@ -73,6 +75,7 @@ class AnalyzeOut(BaseModel):
     status: str
     case_card: CaseCard | None = None
     note: str = ""
+    local_model: LocalModelState = Field(default_factory=LocalModelState)
 
 
 class ClaimOut(BaseModel):

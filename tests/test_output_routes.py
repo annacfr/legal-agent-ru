@@ -62,3 +62,14 @@ def test_ask_exposes_short_case_summary_even_with_empty_corpus(monkeypatch):
     assert out.case_card and len(out.text) < 300
     assert '350 000 ₽' in out.text
     assert not out.claim_applicable
+
+
+def test_local_model_state_is_returned_to_ui(monkeypatch):
+    from praxis.api.schemas import AnalyzeRequest
+    from praxis.llm.ollama_intake import OllamaIntakeClient
+    from test_case_intake import CONTROL
+    monkeypatch.setenv('PRAXIS_LOCAL_LLM', '1')
+    monkeypatch.setattr(OllamaIntakeClient, 'extract', lambda self, text: {'facts': []})
+    data = api.analyze(AnalyzeRequest(text=CONTROL)).model_dump(mode='json')
+    assert data['local_model']['status'] == 'applied'
+    assert 'thinking' not in str(data)

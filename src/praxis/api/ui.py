@@ -304,6 +304,10 @@ function render(a){
   if(!a.case_card)
     h+=`<details><summary>Оценка системы: ${pct}%</summary><p>Это внутренняя оценка, а не вероятность юридической правильности ответа.</p></details>`;
   h+=`<div class="answer">${esc(a.text)}</div>`;
+  if(a.local_model&&a.local_model.status!=='disabled'){
+    const model=a.local_model;
+    h+='<div class="claimnote">'+esc(['applied','partial'].includes(model.status)?'Локальная модель '+model.model+' · принято цитат: '+model.accepted_facts+(model.rejected_facts?' · отклонено: '+model.rejected_facts:''):model.note)+'</div>';
+  }
   if(a.case_card){
     const card=a.case_card;
     h+='<div class="sec-h">Нужно уточнить</div><ul>';
