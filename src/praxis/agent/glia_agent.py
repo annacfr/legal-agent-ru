@@ -13,19 +13,18 @@ glia.providers.EchoLLM — без сети и ключей.
 from __future__ import annotations
 
 import asyncio
-import re
 
-from ..core.models import Answer, Citation, Verdict
+from ..core.models import Answer, Citation
 from ..retrieve.base import Reranker, Retriever
 from ..span import find_support_span
 from ..verify.base import CitationVerifier
+from ..verify.output import verify_output
 
 _SYSTEM = (
     "Ты — юридический ассистент по праву РФ. Обязательно вызови инструмент search_law, "
     "чтобы найти применимые нормы, и отвечай СТРОГО по найденному, ссылаясь на статьи так "
     "же, как в источнике (например, «ст. 159 УК РФ»). Не выдумывай нормы и номера статей."
 )
-_SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
 
 
 class GliaLegalAgent:
@@ -76,18 +75,7 @@ class GliaLegalAgent:
 
         used = [p for p in found.values() if p.citation in text] or list(found.values())[: self.top_k]
 
-        # Пер-тезисная проверка синтезированного ответа против найденных норм.
-        verified, unverified = [], []
-        for sentence in [s.strip() for s in _SENTENCE_RE.split(text) if len(s.strip()) > 15]:
-            best = None
-            for p in used:
-                vc = self.verifier.verify(sentence, Citation(p))
-                if best is None or vc.score > best.score:
-                    best = vc
-            if best is not None and best.verdict == Verdict.SUPPORTS:
-                verified.append(best)
-            elif best is not None:
-                unverified.append(sentence)
+        text, verified, unverified = verify_output(text, used, self.verifier)
 
         citations = [Citation(p, span=find_support_span(question, p.text)) for p in used]
         total = len(verified) + len(unverified)

@@ -39,6 +39,7 @@ from .schemas import (
     FeeRequest,
     InterestOut,
     InterestRequest,
+    LawsuitOut,
     PenaltyOut,
     PenaltyRequest,
     SearchHit,
@@ -123,8 +124,11 @@ def ask(req: AskRequest) -> AnswerOut:
             date=case.date,
             summary=case.summary,
             cited_articles=sorted(case.cited_articles),
+            document_kind=case.document_kind,
+            source_url=case.source_url,
+            verified_at=case.verified_at,
         )
-        for case in answer.related_cases
+        for case in answer.related_cases if case.has_verified_source
     ]
     return AnswerOut(
         question=answer.question,
@@ -134,6 +138,7 @@ def ask(req: AskRequest) -> AnswerOut:
         unverified_claims=answer.unverified_claims,
         steps=answer.steps,
         related_cases=cases,
+        practice_status="verified_sources" if cases else "no_verified_sources",
         claim_applicable=claim_applicable(answer),
     )
 
@@ -153,15 +158,14 @@ def claim(req: ClaimRequest) -> ClaimOut:
     )
 
 
-@v1.post("/lawsuit", response_model=ClaimOut, summary="Собрать исковое заявление")
-def lawsuit(req: ClaimRequest) -> ClaimOut:
-    """Исковое заявление по вопросу: обоснование из найденных норм + просительная
-    часть, досудебный порядок, подсудность и госпошлина. Гражданско-потребительские
-    вопросы; для потребителя — требования по ЗоЗПП (неустойка, штраф, моральный вред)."""
-    result = build_lawsuit(get_pipeline().answer(req.question))
-    return ClaimOut(
+@v1.post("/lawsuit", response_model=LawsuitOut, summary="Проверить готовность сведений для иска")
+def lawsuit(req: ClaimRequest) -> LawsuitOut:
+    """Строкового поручения недостаточно для подтверждения готовности иска."""
+    result = build_lawsuit()
+    return LawsuitOut(
         applicable=result.applicable, text=result.text, based_on=result.based_on,
         note=result.note, disclaimer=result.disclaimer,
+        status=result.status, questions=result.questions,
     )
 
 

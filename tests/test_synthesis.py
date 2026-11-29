@@ -38,4 +38,21 @@ def test_synthesized_answer_flags_unsupported_sentence():
     assert answer.unverified_claims  # выдуманное — во флаге, а не в фактах
     flagged = " ".join(answer.unverified_claims).lower()
     assert "штраф" in flagged or "миллион" in flagged
+    assert "миллиона" not in answer.text
     assert 0.0 < answer.confidence < 1.0  # часть тезисов без опоры → не 100%
+
+
+def test_all_unsupported_text_is_replaced_with_an_open_question():
+    answer = _pipeline_with_reply("Штраф составляет миллион рублей.").answer("Расторжение договора")
+    assert "миллион" not in answer.text
+    assert answer.unverified_claims == ["Штраф составляет миллион рублей."]
+    assert answer.confidence == 0.0
+
+
+def test_output_without_sources_is_not_published():
+    from praxis.verify.output import verify_output
+
+    text, verified, unverified = verify_output("Да. Иск готов.", [], HeuristicVerifier())
+    assert "Иск готов" not in text
+    assert verified == []
+    assert unverified == ["Да.", "Иск готов."]

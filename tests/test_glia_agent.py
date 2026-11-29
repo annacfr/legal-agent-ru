@@ -45,3 +45,4 @@ def test_glia_agent_flags_unsupported_sentence():
     assert answer.unverified_claims
     flagged = " ".join(answer.unverified_claims).lower()
     assert "штраф" in flagged or "миллион" in flagged
+    assert "миллион" not in answer.text

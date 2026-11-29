@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from datetime import date
+from urllib.parse import urlparse
 
 
 class ActKind(str, Enum):
@@ -114,6 +116,25 @@ class CaseDecision:
     summary: str
     act_id: str = ""
     cited_articles: frozenset[str] = field(default_factory=frozenset)
+    document_kind: str = "unknown"
+    source_url: str = ""
+    verified_at: str = ""
+    verification_status: str = "unverified"
+
+    @property
+    def has_verified_source(self) -> bool:
+        """Метаданные ручной проверки обязательны; ссылка сама её не заменяет."""
+        try:
+            url = urlparse(self.source_url)
+            checked = date.fromisoformat(self.verified_at)
+        except (ValueError, TypeError):
+            return False
+        return (
+            self.verification_status == "verified"
+            and self.document_kind in {"case_decision", "plenum_resolution"}
+            and url.scheme == "https" and bool(url.hostname)
+            and checked <= date.today()
+        )
 
     @property
     def citation(self) -> str:

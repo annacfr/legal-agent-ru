@@ -40,6 +40,9 @@ class CaseOut(BaseModel):
     date: str
     summary: str
     cited_articles: list[str]
+    document_kind: str
+    source_url: str
+    verified_at: str
 
 
 class AnswerOut(BaseModel):
@@ -50,6 +53,7 @@ class AnswerOut(BaseModel):
     unverified_claims: list[str]
     steps: list[str]
     related_cases: list[CaseOut] = []
+    practice_status: str = "no_verified_sources"
     claim_applicable: bool = False  # можно ли собрать досудебную претензию (/v1/claim)
 
 
@@ -63,6 +67,11 @@ class ClaimOut(BaseModel):
     based_on: list[str] = []  # нормы-основания
     note: str = ""  # пояснение, когда претензия неприменима
     disclaimer: str = ""
+
+
+class LawsuitOut(ClaimOut):
+    status: str
+    questions: list[str]
 
 
 class BasisOut(BaseModel):

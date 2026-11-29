@@ -12,7 +12,6 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
 from ..cases.index import build_case_index, related_cases
@@ -21,8 +20,7 @@ from ..generate.base import Answerer
 from ..retrieve.base import Reranker, Retriever
 from ..span import find_support_span
 from ..verify.base import CitationVerifier
-
-_SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
+from ..verify.output import verify_output
 
 _LOW_CONFIDENCE_NOTE = (
     "⚠ Уверенного ответа по загруженным кодексам не нашлось. Ниже — наиболее "
@@ -62,7 +60,7 @@ class SelfRAG:
         self.answerer = answerer
         self.reranker = reranker
         self.config = config or SelfRAGConfig()
-        self.case_index = build_case_index(cases) if cases else {}
+        self.case_index = build_case_index(c for c in (cases or []) if c.has_verified_source)
 
     def answer(self, question: str) -> Answer:
         cfg = self.config
@@ -105,7 +103,9 @@ class SelfRAG:
 
         if getattr(self.answerer, "synthesizes", False):
             answer = self.answerer.answer(question, provisions)
-            verified, unverified = self._verify_synthesized(answer, provisions)
+            answer.text, verified, unverified = verify_output(
+                answer.text, [r.provision for r in provisions], self.verifier,
+            )
             answer.verified = verified
             answer.unverified_claims = unverified
             total = len(verified) + len(unverified)
@@ -153,22 +153,3 @@ class SelfRAG:
     def _reformulate(self, question: str, cands) -> str:
         titles = " ".join(dict.fromkeys(c.provision.article_title for c in cands[:3]))
         return f"{question} {titles}".strip() if titles else question
-
-    def _verify_synthesized(self, answer: Answer, provisions):
-        """Пер-тезисная проверка LLM-ответа: каждое предложение против норм."""
-        verified = []
-        unverified = []
-        sentences = [
-            s.strip() for s in _SENTENCE_RE.split(answer.text) if len(s.strip()) > 15
-        ]
-        for sentence in sentences:
-            best = None
-            for r in provisions:
-                vc = self.verifier.verify(sentence, Citation(r.provision))
-                if best is None or vc.score > best.score:
-                    best = vc
-            if best is not None and best.verdict == Verdict.SUPPORTS:
-                verified.append(best)
-            elif best is not None:
-                unverified.append(sentence)
-        return verified, unverified

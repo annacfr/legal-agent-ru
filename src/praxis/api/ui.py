@@ -324,14 +324,19 @@ function render(a){
   if(a.claim_applicable){
     h+=`<div class="sec-h">Документы <span class="n">на основе найденных норм</span></div>`;
     h+='<div class="docbtns"><button class="mkclaim" id="mkclaim">Составить претензию</button>';
-    h+='<button class="mkclaim" id="mklaw">Исковое заявление</button></div>';
+    h+='</div>';
     h+='<div id="claimbox"></div>';
   }
+  h+='<div class="sec-h">Подготовка иска</div>';
+  h+='<div class="claimnote">Для проекта иска нужны проверенные сведения о деле.</div>';
+  h+='<button class="mkclaim" id="mklaw">Какие сведения нужны для иска?</button><div id="lawsuitbox"></div>';
   if(a.related_cases&&a.related_cases.length){
     h+=`<div class="sec-h">Судебная практика <span class="n">по этим нормам</span></div>`;
     for(const c of a.related_cases)
-      h+=`<div class="case"><div class="c-h">${esc(c.citation)}</div><div class="c-t">${esc(c.summary)}</div></div>`;
+      h+=`<div class="case"><div class="c-h">${esc(c.citation)}</div><div class="c-t">${esc(c.summary)}</div><a href="${esc(c.source_url)}" target="_blank" rel="noopener">Источник</a> · ${esc(c.document_kind==='plenum_resolution'?'Разъяснение Пленума':'Акт по делу')} · проверено ${esc(c.verified_at)}</div>`;
   }
+  else if(a.practice_status==='no_verified_sources')
+    h+='<div class="claimnote">Проверенная судебная практика для ответа отсутствует.</div>';
   if(a.unverified_claims&&a.unverified_claims.length)
     h+='<div class="warn">⚠ Утверждения без опоры на норму (не считать фактом): '+a.unverified_claims.map(esc).join('; ')+'</div>';
   if(a.steps&&a.steps.length)
@@ -346,12 +351,16 @@ function render(a){
 }
 
 async function makeDoc(path,question,btn,label){
-  btn.disabled=true;const box=document.getElementById('claimbox');
+  btn.disabled=true;const box=document.getElementById(path==='/v1/lawsuit'?'lawsuitbox':'claimbox');
   box.innerHTML='<div class="skel" style="margin-top:12px"><span class="spin"></span>Собираю '+label+'…</div>';
   try{
     const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question})});
     const c=await r.json();
-    if(!c.applicable){box.innerHTML='<div class="claimnote">'+esc(c.note||'Документ неприменим.')+'</div>';btn.disabled=false;return;}
+    if(!c.applicable){
+      box.innerHTML='<div class="claimnote">'+esc(c.note||'Документ неприменим.')+'</div>'+
+        (c.questions&&c.questions.length?'<ul>'+c.questions.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'');
+      btn.disabled=false;return;
+    }
     let hh='<div class="claimdoc">'+esc(c.text)+'</div>';
     hh+='<div style="margin-top:10px"><button class="copy" id="claimcopy">копировать текст</button></div>';
     hh+='<div class="claimnote">⚠ '+esc(c.disclaimer)+'</div>';

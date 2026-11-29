@@ -41,7 +41,7 @@ def test_readmes_quote_the_real_golden_set_size():
     насколько всерьёз измерена заявленная в той же таблице метрика.
     """
     root = pathlib.Path(__file__).resolve().parents[1]
-    for name in ("README.md", "README.en.md"):
+    for name in ("README.praxis.md", "README.en.md"):
         text = (root / name).read_text(encoding="utf-8")
         match = re.search(r"golden set \((\d+) (?:questions|вопросов)", text)
         assert match, f"{name}: размер golden set больше не указан в ожидаемой форме"
@@ -85,7 +85,7 @@ def test_readme_offline_column_matches_a_fresh_run(monkeypatch):
     measured = run_eval().aggregate
 
     root = pathlib.Path(__file__).resolve().parents[1]
-    for name in ("README.md", "README.en.md"):
+    for name in ("README.praxis.md", "README.en.md"):
         stated = _offline_column((root / name).read_text(encoding="utf-8"))
         assert set(stated) == set(_TABLE_ROWS), f"{name}: таблица качества изменила форму"
         for label, key in _TABLE_ROWS.items():

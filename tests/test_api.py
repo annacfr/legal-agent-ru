@@ -52,3 +52,12 @@ def test_openapi_schema_available():
     assert r.status_code == 200
     paths = r.json()["paths"]
     assert "/v1/ask" in paths and "/v1/search" in paths
+
+
+def test_lawsuit_requires_information():
+    r = client.post('/v1/lawsuit', json={'question': 'ИП против ООО, 350 000 рублей, претензия и суд ДНР.'})
+    assert r.status_code == 200
+    data = r.json()
+    assert data['status'] == 'requires_information'
+    assert not data['applicable'] and data['text'] == ''
+    assert data['questions']
