@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# Тесты / инструменты
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Данные, модели, отчёты (в репо не храним)
+data/
+models/
+reports/
+*.sqlite
+*.db
+
+# IDE / ОС
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# PyInstaller
+*.spec
+
+# Кэш эмбеддингов (регенерируется)
+.praxis_cache/
+
+# Секреты и локальные материалы дел
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.zip
+*.pdf
+*.docx
+cases-local/
+client-documents/
