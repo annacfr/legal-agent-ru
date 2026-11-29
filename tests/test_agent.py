@@ -13,7 +13,7 @@ def test_pipeline_answers_with_grounded_citations():
     assert answer.steps  # трейс рассуждения заполнен
     # Экстрактивный ответ: entailment-вердиктов нет (норма и есть ответ), а трейс
     # сообщает о найденных нормах.
-    assert any("Найдено применимых норм" in s for s in answer.steps)
+    assert any("Найдено фрагментов для проверки" in s for s in answer.steps)
 
 
 def test_pipeline_low_confidence_on_offtopic():

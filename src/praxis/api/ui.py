@@ -187,7 +187,7 @@ details pre{white-space:pre-wrap;color:var(--muted);font-size:13px;line-height:1
 <div class="wrap">
   <div class="hero">
     <h1>Ответы по праву РФ<br>со ссылками на закон</h1>
-    <p>Задайте вопрос простыми словами. Praxis найдёт применимые нормы, проверит каждую ссылку и покажет судебную практику.</p>
+    <p>Опишите задачу. Получите краткий разбор, вопросы и источники для проверки.</p>
     <div class="search">
       <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
       <input id="q" placeholder="Например: что грозит за мошенничество?" autocomplete="off">
@@ -283,8 +283,8 @@ const EXAMPLES=["что грозит за мошенничество","можн�
 function color(c){if(COLORS[c])return COLORS[c];let h=0;for(const x of c||"")h=(h*31+x.charCodeAt(0))%360;return`hsl(${h},45%,45%)`;}
 function confColor(p){return p>=66?'var(--good)':p>=33?'var(--warn)':'var(--bad)';}
 function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
-function hl(t,s){if(!s||s.length!==2)return esc(t);const[a,e]=s;if(a<0||e>t.length||a>=e)return esc(t);
-  return esc(t.slice(0,a))+'<mark>'+esc(t.slice(a,e))+'</mark>'+esc(t.slice(e));}
+function hl(t,s){if(!s||s.length!==2)return esc(t);const[a,e]=s,chars=Array.from(t);if(a<0||e>chars.length||a>=e)return esc(t);
+  return esc(chars.slice(0,a).join(''))+'<mark>'+esc(chars.slice(a,e).join(''))+'</mark>'+esc(chars.slice(e).join(''));}
 
 async function ask(){
   const question=q.value.trim();if(!question)return;
@@ -301,10 +301,27 @@ b.onclick=ask;q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefa
 function render(a){
   const pct=Math.round((a.confidence||0)*100);const cites=[];
   let h='<div class="card">';
-  h+=`<div class="meter"><span class="lab">Уверенность</span><span class="track"><i style="width:${pct}%;background:${confColor(pct)}"></i></span><span class="pct">${pct}%</span></div>`;
+  if(!a.case_card)
+    h+=`<details><summary>Оценка системы: ${pct}%</summary><p>Это внутренняя оценка, а не вероятность юридической правильности ответа.</p></details>`;
   h+=`<div class="answer">${esc(a.text)}</div>`;
+  if(a.case_card){
+    const card=a.case_card;
+    h+='<div class="sec-h">Нужно уточнить</div><ul>';
+    h+=card.questions.map(x=>'<li>'+esc(x.text)+'</li>').join('')+'</ul>';
+    h+='<details><summary>Карточка дела и источники сведений</summary>';
+    const labels={asserted:'Со слов пользователя',unknown:'Не установлено',conflicting:'Нужна проверка сумм'};
+    for(const f of card.facts){
+      const value=f.key==='claimed_principal'&&f.value!==null?rub(Number(f.value)):f.value;
+      h+='<div class="cite"><strong>'+esc(f.label)+'</strong>: '+esc(value||'Не установлено')+
+        '<div class="claimnote">'+esc(labels[f.status]||f.status)+'</div>';
+      for(const s of f.sources)
+        h+='<div class="claimnote"><a class="source-ref" data-start="'+s.start+'" data-end="'+s.end+'" href="#request-source">Поручение, символы '+s.start+'–'+s.end+'</a>: «'+esc(s.quote)+'»</div>';
+      h+='</div>';
+    }
+    h+='<details id="request-source"><summary>Исходное поручение</summary><div class="txt">'+esc(a.question)+'</div></details></details>';
+  }
   if(a.citations&&a.citations.length){
-    h+=`<div class="sec-h">Применимые нормы <span class="n">${a.citations.length}</span></div>`;
+    h+=`<details><summary>Найденные источники (${a.citations.length}) — применимость требует проверки</summary>`;
     for(const c of a.citations){
       const v=VMAP[c.verdict];const i=cites.length;
       cites.push(c.citation+' — '+c.article_title+'\\n'+c.text);
@@ -317,9 +334,10 @@ function render(a){
       if(c.source_url)h+=`<a class="verify" href="${esc(c.source_url)}" target="_blank" rel="noopener" title="Открыть действующую редакцию статьи">сверить ↗</a>`;
       h+=`<button class="copy" data-c="${i}">копировать</button></span></div>`;
       h+=`<div class="title">${esc(c.article_title)}</div>`;
-      h+=`<div class="txt">${hl(c.text,c.span)}</div></div>`;
+      h+=`<details><summary>Текст нормы</summary><div class="txt">${hl(c.text,c.span)}</div></details></div>`;
     }
     h+='<div class="srcnote">Тексты норм — из корпуса (транскрипция, Викитека) и могут отставать от действующей редакции. «Сверить» открывает текущий текст статьи на zakonrf.info.</div>';
+    h+='</details>';
   }
   if(a.claim_applicable){
     h+=`<div class="sec-h">Документы <span class="n">на основе найденных норм</span></div>`;
@@ -327,9 +345,9 @@ function render(a){
     h+='</div>';
     h+='<div id="claimbox"></div>';
   }
-  h+='<div class="sec-h">Подготовка иска</div>';
   h+='<div class="claimnote">Для проекта иска нужны проверенные сведения о деле.</div>';
-  h+='<button class="mkclaim" id="mklaw">Какие сведения нужны для иска?</button><div id="lawsuitbox"></div>';
+  if(!a.case_card)
+    h+='<button class="mkclaim" id="mklaw">Какие сведения нужны для иска?</button><div id="lawsuitbox"></div>';
   if(a.related_cases&&a.related_cases.length){
     h+=`<div class="sec-h">Судебная практика <span class="n">по этим нормам</span></div>`;
     for(const c of a.related_cases)
@@ -338,11 +356,16 @@ function render(a){
   else if(a.practice_status==='no_verified_sources')
     h+='<div class="claimnote">Проверенная судебная практика для ответа отсутствует.</div>';
   if(a.unverified_claims&&a.unverified_claims.length)
-    h+='<div class="warn">⚠ Утверждения без опоры на норму (не считать фактом): '+a.unverified_claims.map(esc).join('; ')+'</div>';
+    h+='<details><summary>Неподтверждённые утверждения</summary><div class="warn">'+a.unverified_claims.map(esc).join('; ')+'</div></details>';
   if(a.steps&&a.steps.length)
     h+='<details><summary>Ход рассуждения</summary><pre>'+a.steps.map(esc).join('\\n')+'</pre></details>';
   h+='</div>';
   out.innerHTML=h;
+  out.querySelectorAll('.source-ref').forEach(el=>el.onclick=e=>{
+    e.preventDefault();const source=document.getElementById('request-source');source.open=true;
+    source.querySelector('.txt').innerHTML=hl(a.question,[Number(el.dataset.start),Number(el.dataset.end)]);
+    source.scrollIntoView({behavior:'smooth',block:'center'});
+  });
   out.querySelectorAll('.copy').forEach(el=>el.onclick=()=>{navigator.clipboard.writeText(cites[+el.dataset.c]);
     el.textContent='скопировано';setTimeout(()=>el.textContent='копировать',1200);});
   const mk=document.getElementById('mkclaim'),ml=document.getElementById('mklaw');

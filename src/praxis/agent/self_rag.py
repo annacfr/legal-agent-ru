@@ -18,14 +18,13 @@ from ..cases.index import build_case_index, related_cases
 from ..core.models import Answer, CaseDecision, Citation, Verdict
 from ..generate.base import Answerer
 from ..retrieve.base import Reranker, Retriever
+from ..retrieve.query import parse_reference, search_query
 from ..span import find_support_span
 from ..verify.base import CitationVerifier
 from ..verify.output import verify_output
 
 _LOW_CONFIDENCE_NOTE = (
-    "⚠ Уверенного ответа по загруженным кодексам не нашлось. Ниже — наиболее "
-    "близкие по смыслу нормы; проверьте их применимость к вашей ситуации или "
-    "обратитесь к юристу."
+    "Точного ответа по корпусу не найдено. Найденные фрагменты требуют проверки."
 )
 
 
@@ -66,12 +65,13 @@ class SelfRAG:
         cfg = self.config
         steps: list[str] = []
         pool: dict = {}  # provision.id -> RetrievedProvision (лучший скор)
-        query = question
+        query = search_query(question)
+        exact = parse_reference(question) is not None
 
         for rnd in range(1, cfg.max_rounds + 1):
             cands = self.retriever.search(query, top_k=cfg.retrieve_pool)
             cands = cands[: cfg.rerank_pool]  # ограничиваем нагрузку на реранкер (GPU)
-            if self.reranker is not None:
+            if self.reranker is not None and not exact:
                 cands = self.reranker.rerank(query, cands, top_k=cfg.rerank_top_k)
             else:
                 cands = cands[: cfg.rerank_top_k]
@@ -85,11 +85,13 @@ class SelfRAG:
             steps.append(
                 f"Раунд {rnd}: «{query}» → {len(cands)} кандидатов (топ score {top_score:.2f})"
             )
+            if exact:
+                break
             if cands and top_score >= cfg.sufficiency_score:
                 steps.append("Релевантность достаточная — формирую ответ.")
                 break
             if rnd < cfg.max_rounds:
-                query = self._reformulate(question, cands)
+                query = self._reformulate(search_query(question), cands)
                 steps.append("Релевантность низкая — переформулирую запрос и до-ищу.")
 
         ranked = sorted(pool.values(), key=lambda r: r.score, reverse=True)
@@ -97,6 +99,8 @@ class SelfRAG:
 
         if not provisions:
             answer = self.answerer.answer(question, provisions)
+            if exact:
+                answer.text = "Указанный акт, статья или пункт отсутствует в загруженном корпусе. Реквизиты не заменены похожими нормами."
             answer.confidence = 0.0
             answer.steps = steps + ["Норм не найдено."]
             return answer
@@ -145,7 +149,7 @@ class SelfRAG:
             ]
         else:
             answer.steps = steps + [
-                f"Найдено применимых норм: {len(answer.citations)} "
+                f"Найдено фрагментов для проверки: {len(answer.citations)} "
                 f"(релевантность {answer.confidence:.0%})."
             ]
         return answer

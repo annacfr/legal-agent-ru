@@ -14,6 +14,8 @@ from fastapi.responses import HTMLResponse
 from .. import __version__
 from ..config import config_from_env
 from ..pipeline import build_pipeline
+from ..intake import analyze_case
+from ..retrieve.query import parse_reference
 from ..sources import act_reference, verify_url
 from ..tasks import (
     build_claim,
@@ -26,6 +28,8 @@ from ..tasks import (
 )
 from .schemas import (
     AnswerOut,
+    AnalyzeRequest,
+    AnalyzeOut,
     AskRequest,
     BasisOut,
     CaseOut,
@@ -97,7 +101,9 @@ v1 = APIRouter(prefix="/v1", tags=["v1"])
 def ask(req: AskRequest) -> AnswerOut:
     """Вопрос → ответ со ссылками на нормы, span-подсветкой, проверкой цитат,
     трейсом рассуждения и релевантной судебной практикой."""
+    card = analyze_case(req.question)
     answer = get_pipeline().answer(req.question)
+    exact = parse_reference(req.question) is not None
     verdict_by_id = {
         vc.citation.provision.id: vc.verdict.value for vc in answer.verified
     }
@@ -132,14 +138,26 @@ def ask(req: AskRequest) -> AnswerOut:
     ]
     return AnswerOut(
         question=answer.question,
-        text=answer.text,
+        text=card.summary if card else answer.text,
         confidence=answer.confidence,
         citations=citations,
         unverified_claims=answer.unverified_claims,
         steps=answer.steps,
         related_cases=cases,
         practice_status="verified_sources" if cases else "no_verified_sources",
-        claim_applicable=claim_applicable(answer),
+        claim_applicable=claim_applicable(answer) if card is None else False,
+        case_card=card,
+        retrieval_status=("exact_found" if answer.citations else "not_found") if exact else "candidates",
+    )
+
+
+@v1.post("/analyze", response_model=AnalyzeOut, summary="Первичная карточка коммерческого дела")
+def analyze(req: AnalyzeRequest) -> AnalyzeOut:
+    card = analyze_case(req.text)
+    return AnalyzeOut(
+        status="requires_information" if card else "unsupported_profile",
+        case_card=card,
+        note="Сведения из поручения не подтверждают факты. Документы ещё не проверены.",
     )
 
 

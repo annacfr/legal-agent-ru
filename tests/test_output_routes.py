@@ -36,3 +36,29 @@ def test_sample_cases_are_filtered_at_api_boundary(monkeypatch):
     result = api.ask(AskRequest(question="Тест"))
     assert result.related_cases == []
     assert result.practice_status == "no_verified_sources"
+
+
+def test_case_card_is_built_without_retrieval(monkeypatch):
+    from praxis.api.schemas import AnalyzeRequest
+    from test_case_intake import CONTROL
+
+    def forbidden():
+        raise AssertionError('Карточка не зависит от поиска или внешней модели')
+    monkeypatch.setattr(api, 'get_pipeline', forbidden)
+    out = api.analyze(AnalyzeRequest(text=CONTROL))
+    data = out.model_dump(mode='json')
+    assert data['status'] == 'requires_information'
+    assert data['case_card']['ready_for_lawsuit'] is False
+    assert data['case_card']['facts'][1]['value'] == '350000'
+
+
+def test_ask_exposes_short_case_summary_even_with_empty_corpus(monkeypatch):
+    from test_case_intake import CONTROL
+    class EmptyPipeline:
+        def answer(self, question):
+            return Answer(question, 'Ничего не найдено')
+    monkeypatch.setattr(api, 'get_pipeline', lambda: EmptyPipeline())
+    out = api.ask(AskRequest(question=CONTROL))
+    assert out.case_card and len(out.text) < 300
+    assert '350 000 ₽' in out.text
+    assert not out.claim_applicable

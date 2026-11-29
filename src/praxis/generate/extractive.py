@@ -35,17 +35,21 @@ class ExtractiveAnswerer:
         # остальные перечисляем ссылками: полный текст каждой и так в карточках-цитатах,
         # дублировать его в тексте ответа — шум.
         head = top[0].provision
-        lines = [f"Наиболее применимая норма — {head.citation} ({head.article_title}):", ""]
-        lines.append(head.text)
+        lines = [f"Найдено: {head.citation} — {_short_title(head.article_title)}."]
         rest = top[1:]
         if rest:
-            lines += ["", "Также относятся к вопросу:"]
+            lines += ["Другие фрагменты для проверки:"]
             for r in rest:
                 p = r.provision
-                lines.append(f"• {p.citation} — {p.article_title}")
+                lines.append(f"• {p.citation} — {_short_title(p.article_title)}")
+        lines.append("Применимость и редакцию нужно проверить. Тексты доступны в источниках ниже.")
         return Answer(
             question=question,
             text="\n".join(lines).strip(),
             citations=citations,
             confidence=0.0,
         )
+
+
+def _short_title(text: str) -> str:
+    return text if len(text) <= 120 else text[:117].rstrip() + "…"

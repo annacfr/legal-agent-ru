@@ -21,6 +21,7 @@ from .retrieve.base import Retriever
 from .retrieve.bm25 import BM25Retriever
 from .retrieve.dense import DenseRetriever
 from .retrieve.hybrid import HybridRetriever
+from .retrieve.structured import StructuredRetriever
 from .verify import default_verifier
 
 
@@ -48,6 +49,8 @@ def build_pipeline(
 
     if use_graph:
         retriever = GraphExpandingRetriever(retriever, corpus)
+
+    retriever = StructuredRetriever(retriever, corpus)
 
     # LLM-режим на glia: если есть провайдер (ключ) и установлена glia — агентный путь.
     if use_glia:

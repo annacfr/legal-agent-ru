@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+from ..intake import CaseCard
+
 
 class AskRequest(BaseModel):
-    question: str = Field(..., min_length=1, max_length=1000)
+    question: str = Field(..., min_length=1, max_length=10000)
 
 
 class SearchRequest(BaseModel):
@@ -55,10 +57,22 @@ class AnswerOut(BaseModel):
     related_cases: list[CaseOut] = []
     practice_status: str = "no_verified_sources"
     claim_applicable: bool = False  # можно ли собрать досудебную претензию (/v1/claim)
+    case_card: CaseCard | None = None
+    retrieval_status: str = "candidates"
 
 
 class ClaimRequest(BaseModel):
-    question: str = Field(..., min_length=1, max_length=1000)
+    question: str = Field(..., min_length=1, max_length=10000)
+
+
+class AnalyzeRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=100000)
+
+
+class AnalyzeOut(BaseModel):
+    status: str
+    case_card: CaseCard | None = None
+    note: str = ""
 
 
 class ClaimOut(BaseModel):

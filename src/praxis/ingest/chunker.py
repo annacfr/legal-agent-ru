@@ -7,6 +7,10 @@
 
 from __future__ import annotations
 
+from collections import Counter
+from dataclasses import replace
+from hashlib import sha256
+
 from ..core.models import Act, Provision
 from .schema import RawAct
 
@@ -53,7 +57,17 @@ def build_provisions(raw: RawAct) -> list[Provision]:
             )
             position += 1
 
-    return provisions
+    counts = Counter(p.id for p in provisions)
+    unique: dict[str, Provision] = {}
+    for p in provisions:
+        suffix = ""
+        if counts[p.id] > 1:
+            suffix += ":" + sha256((p.path + "\0" + p.text).encode()).hexdigest()[:16]
+        if p.edition:
+            suffix += ":v" + sha256(p.edition.encode()).hexdigest()[:12]
+        resolved = replace(p, id=p.id + suffix)
+        unique.setdefault(resolved.id, resolved)
+    return list(unique.values())
 
 
 def _path_key(path: str) -> str:
